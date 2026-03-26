@@ -3,14 +3,8 @@ Imports System.Windows.Forms
 Imports System.IO
 
 Module Module1
-
     Public dbPath As String = "C:\HospitalApp\HospitalDB.mdb"
-
-    Public connString As String =
-        "Provider=Microsoft.Jet.OLEDB.4.0;" &
-        "Data Source=" & dbPath & ";" &
-        "Jet OLEDB:Database Password=prasanna12;"
-
+    Public connString As String = "Provider=Microsoft.Jet.OLEDB.4.0;Data Source=" & dbPath & ";Jet OLEDB:Database Password=prasanna12;"
     Public conn As OleDbConnection
     Public cmd As OleDbCommand
     Public da As OleDbDataAdapter
@@ -19,198 +13,99 @@ Module Module1
 
     Public Sub TestConnection()
         Try
-            MessageBox.Show("DB Path: " & dbPath)
-
             If Not File.Exists(dbPath) Then
                 MessageBox.Show("File NOT found")
                 Exit Sub
             End If
-
-            Using conn As New OleDbConnection(connString)
-                conn.Open()
-
+            Using con As New OleDbConnection(connString)
+                con.Open()
                 MessageBox.Show("Connected successfully")
-
-                Dim schema As DataTable = conn.GetSchema("Tables")
+                Dim schema As DataTable = con.GetSchema("Tables")
                 Dim tables As String = ""
-
                 For Each row As DataRow In schema.Rows
-                    Dim tableName As String = row("TABLE_NAME").ToString()
-                    Dim tableType As String = row("TABLE_TYPE").ToString()
-
-                    If Not tableName.StartsWith("MSys", StringComparison.OrdinalIgnoreCase) Then
-                        tables &= tableName & " [" & tableType & "]" & Environment.NewLine
+                    Dim tn As String = row("TABLE_NAME").ToString()
+                    If Not tn.StartsWith("MSys", StringComparison.OrdinalIgnoreCase) Then
+                        tables &= tn & " [" & row("TABLE_TYPE").ToString() & "]" & Environment.NewLine
                     End If
                 Next
-
-                If tables = "" Then
-                    tables = "(no user tables found)"
-                End If
-
-                MessageBox.Show("Tables found:" & Environment.NewLine & tables)
+                MessageBox.Show("Tables found:" & Environment.NewLine & If(tables = "", "(no user tables found)", tables))
             End Using
-
         Catch ex As Exception
             MessageBox.Show("Error: " & ex.Message)
         End Try
     End Sub
 
-    Public Sub CreatePatientsTableIfMissing()
+    Private Sub CreateTableIfMissing(tableName As String, createSql As String, Optional showMsg As Boolean = False)
         Try
-            Using conn As New OleDbConnection(connString)
-                conn.Open()
-
-                Dim schema As DataTable = conn.GetSchema("Tables")
-                For Each row As DataRow In schema.Rows
-                    If row("TABLE_NAME").ToString().Trim().Equals("Patients", StringComparison.OrdinalIgnoreCase) Then
-                        MessageBox.Show("Patients table already exists")
-                        Exit Sub
+            Using con As New OleDbConnection(connString)
+                con.Open()
+                Dim exists As Boolean = False
+                For Each row As DataRow In con.GetSchema("Tables").Rows
+                    If row("TABLE_NAME").ToString().Trim().Equals(tableName, StringComparison.OrdinalIgnoreCase) Then
+                        exists = True
+                        Exit For
                     End If
                 Next
-
-                Dim sql As String =
-                    "CREATE TABLE Patients (" &
-                    "PatientID AUTOINCREMENT PRIMARY KEY, " &
-                    "FirstName TEXT(50), " &
-                    "LastName TEXT(50), " &
-                    "DOB DATETIME, " &
-                    "Gender TEXT(20), " &
-                    "Phone TEXT(15), " &
-                    "Email TEXT(50), " &
-                    "Address MEMO)"
-
-                Using cmd As New OleDbCommand(sql, conn)
-                    cmd.ExecuteNonQuery()
-                End Using
-
-                MessageBox.Show("Patients table created successfully")
+                If Not exists Then
+                    Using cmd As New OleDbCommand(createSql, con)
+                        cmd.ExecuteNonQuery()
+                    End Using
+                    If showMsg Then MessageBox.Show($"{tableName} table created successfully")
+                End If
             End Using
-
         Catch ex As Exception
-            MessageBox.Show("Error creating Patients table: " & ex.Message)
+            MessageBox.Show($"Error creating {tableName} table: " & ex.Message)
         End Try
+    End Sub
+
+    Public Sub CreatePatientsTableIfMissing()
+        CreateTableIfMissing("Patients",
+            "CREATE TABLE Patients (PatientID AUTOINCREMENT PRIMARY KEY, FirstName TEXT(50), LastName TEXT(50), DOB DATETIME, Gender TEXT(20), Phone TEXT(15), Email TEXT(50), Address MEMO)",
+            True)
     End Sub
 
     Public Sub CreateDoctorsTableIfMissing()
-        Try
-            Using conn As New OleDbConnection(connString)
-                conn.Open()
-
-                Dim schema As DataTable = conn.GetSchema("Tables")
-                For Each row As DataRow In schema.Rows
-                    If row("TABLE_NAME").ToString().Trim().Equals("Doctors", StringComparison.OrdinalIgnoreCase) Then
-                        Exit Sub
-                    End If
-                Next
-
-                Dim sql As String =
-                    "CREATE TABLE Doctors (" &
-                    "DoctorID AUTOINCREMENT PRIMARY KEY, " &
-                    "FirstName TEXT(50), " &
-                    "LastName TEXT(50), " &
-                    "Specialization TEXT(50), " &
-                    "Phone TEXT(15), " &
-                    "Email TEXT(50), " &
-                    "Schedule MEMO)"
-
-                Using cmd As New OleDbCommand(sql, conn)
-                    cmd.ExecuteNonQuery()
-                End Using
-            End Using
-        Catch ex As Exception
-            MessageBox.Show("Error creating Doctors table: " & ex.Message)
-        End Try
+        CreateTableIfMissing("Doctors",
+            "CREATE TABLE Doctors (DoctorID AUTOINCREMENT PRIMARY KEY, FirstName TEXT(50), LastName TEXT(50), Specialization TEXT(50), Phone TEXT(15), Email TEXT(50), Schedule MEMO)")
     End Sub
 
     Public Sub CreateAppointmentsTableIfMissing()
-        Try
-            Using conn As New OleDbConnection(connString)
-                conn.Open()
-
-                Dim schema As DataTable = conn.GetSchema("Tables")
-                For Each row As DataRow In schema.Rows
-                    If row("TABLE_NAME").ToString().Trim().Equals("Appointments", StringComparison.OrdinalIgnoreCase) Then
-                        Exit Sub
-                    End If
-                Next
-
-Dim sql As String =
-    "CREATE TABLE Appointments (" &
-    "AppointmentID AUTOINCREMENT PRIMARY KEY, " &
-    "PatientID LONG, " &
-    "DoctorID LONG, " &
-    "AppointmentDate DATETIME, " &
-    "Status TEXT(20), " &
-    "Notes MEMO)"
-
-                Using cmd As New OleDbCommand(sql, conn)
-                    cmd.ExecuteNonQuery()
-                End Using
-            End Using
-        Catch ex As Exception
-            MessageBox.Show("Error creating Appointments table: " & ex.Message)
-        End Try
+        CreateTableIfMissing("Appointments",
+            "CREATE TABLE Appointments (AppointmentID AUTOINCREMENT PRIMARY KEY, PatientID LONG, DoctorID LONG, AppointmentDate DATETIME, Status TEXT(20), Notes MEMO)")
     End Sub
 
     Public Sub CreateBillsTableIfMissing()
-        Try
-            Using conn As New OleDbConnection(connString)
-                conn.Open()
-
-                Dim schema As DataTable = conn.GetSchema("Tables")
-                For Each row As DataRow In schema.Rows
-                    If row("TABLE_NAME").ToString().Trim().Equals("Bills", StringComparison.OrdinalIgnoreCase) Then
-                        Exit Sub
-                    End If
-                Next
-
-Dim sql As String =
-    "CREATE TABLE Bills (" &
-    "BillID AUTOINCREMENT PRIMARY KEY, " &
-    "PatientID LONG, " &
-    "AppointmentID LONG, " &
-    "Amount CURRENCY, " &
-    "BillDate DATETIME, " &
-    "Paid YESNO)"
-
-                Using cmd As New OleDbCommand(sql, conn)
-                    cmd.ExecuteNonQuery()
-                End Using
-            End Using
-        Catch ex As Exception
-            MessageBox.Show("Error creating Bills table: " & ex.Message)
-        End Try
+        CreateTableIfMissing("Bills",
+            "CREATE TABLE Bills (BillID AUTOINCREMENT PRIMARY KEY, PatientID LONG, AppointmentID LONG, Amount CURRENCY, BillDate DATETIME, Paid YESNO)")
     End Sub
 
     Public Function TableExists(tableName As String) As Boolean
         Try
-            Using conn As New OleDbConnection(connString)
-                conn.Open()
-                Dim schema As DataTable = conn.GetSchema("Tables")
-                For Each row As DataRow In schema.Rows
+            Using con As New OleDbConnection(connString)
+                con.Open()
+                For Each row As DataRow In con.GetSchema("Tables").Rows
                     If row("TABLE_NAME").ToString().Trim().Equals(tableName, StringComparison.OrdinalIgnoreCase) Then
                         Return True
                     End If
                 Next
-                Return False
             End Using
-        Catch ex As Exception
-            Return False
+        Catch
         End Try
+        Return False
     End Function
 
     Public Sub FillComboBox(cmb As ComboBox, query As String, columnName As String)
         Try
-            Using conn As New OleDbConnection(connString)
-                conn.Open()
-                Dim da As New OleDbDataAdapter(query, conn)
-                Dim dt As New DataTable()
-                da.Fill(dt)
-                
-                cmb.Items.Clear()
-                For Each row As DataRow In dt.Rows
-                    cmb.Items.Add(row(columnName).ToString())
-                Next
+            Using con As New OleDbConnection(connString)
+                con.Open()
+                Using da As New OleDbDataAdapter(query, con)
+                    Dim dt As New DataTable()
+                    da.Fill(dt)
+                    cmb.Items.Clear()
+                    For Each row As DataRow In dt.Rows
+                        cmb.Items.Add(row(columnName).ToString())
+                    Next
+                End Using
             End Using
         Catch ex As Exception
             MessageBox.Show("Error filling combo box: " & ex.Message)
@@ -219,17 +114,17 @@ Dim sql As String =
 
     Public Function ExecuteDataTable(query As String) As DataTable
         Try
-            Using conn As New OleDbConnection(connString)
-                conn.Open()
-                Dim da As New OleDbDataAdapter(query, conn)
-                Dim dt As New DataTable()
-                da.Fill(dt)
-                Return dt
+            Using con As New OleDbConnection(connString)
+                con.Open()
+                Using da As New OleDbDataAdapter(query, con)
+                    Dim dt As New DataTable()
+                    da.Fill(dt)
+                    Return dt
+                End Using
             End Using
         Catch ex As Exception
             MessageBox.Show("Error executing query: " & ex.Message)
             Return Nothing
         End Try
     End Function
-
 End Module
