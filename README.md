@@ -1,4 +1,4 @@
-# Hospital Management System
+# Hospital Management System for exam
 
 A comprehensive desktop application for managing hospital operations including patient management, doctor profiles, appointment scheduling, billing, and reporting.
 
